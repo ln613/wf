@@ -366,7 +366,7 @@ export const enterText = async ({ connectionId, selector, text }) => {
  * @param {string} inputs.selector - CSS query selector
  * @returns {Object} Result with success status
  */
-export const clickElement = async ({ connectionId, selector }) => {
+export const clickElement = async ({ connectionId, selector, waitForNavigation = false }) => {
   try {
     const connection = browserConnections.get(connectionId)
     if (!connection) {
@@ -378,6 +378,23 @@ export const clickElement = async ({ connectionId, selector }) => {
 
     if (!element) {
       return { success: false, message: 'Element not found' }
+    }
+
+    // When the click triggers a navigation, set up the wait BEFORE clicking so we don't
+    // miss it; a navigating click can destroy the execution context mid-call - that's expected
+    if (waitForNavigation) {
+      const navigationPromise = page
+        .waitForNavigation({ waitUntil: 'load', timeout: 30000 })
+        .catch(() => {})
+      try {
+        await element.click()
+      } catch (error) {
+        if (!/context|destroyed/i.test(error.message)) {
+          throw error
+        }
+      }
+      await navigationPromise
+      return { success: true, message: 'Element clicked (navigated)' }
     }
 
     await element.click()
@@ -555,9 +572,10 @@ export const selectOption = async ({ connectionId, selector, value }) => {
  * @param {string} inputs.connectionId - Browser connection ID
  * @param {string} inputs.selector - CSS query selector for select element
  * @param {string} inputs.value - Value or text to select
+ * @param {boolean} inputs.waitForNavigation - If true, wait for the page navigation triggered by the change (default false)
  * @returns {Object} Result with success status
  */
-export const selectFromDropdown = async ({ connectionId, selector, value }) => {
+export const selectFromDropdown = async ({ connectionId, selector, value, waitForNavigation = false }) => {
   try {
     const connection = browserConnections.get(connectionId)
     if (!connection) {
@@ -577,28 +595,61 @@ export const selectFromDropdown = async ({ connectionId, selector, value }) => {
       return { success: false, message: 'Element is not a select/dropdown' }
     }
 
-    // Try to select by value first, then by text
-    try {
-      await page.select(selector, value)
-      return { success: true, message: `Selected: ${value}` }
-    } catch {
-      // If value selection fails, try selecting by visible text
-      const selected = await element.evaluate((el, val) => {
-        const options = Array.from(el.options)
-        const option = options.find((opt) => opt.text === val)
-        if (option) {
-          el.value = option.value
-          el.dispatchEvent(new Event('change', { bubbles: true }))
-          return true
-        }
-        return false
-      }, value)
+    // Resolve the option's value attribute by matching either its value or its visible text
+    // (normalized: collapsed whitespace, case-insensitive), so page.select can select it
+    const resolveOptionValue = async () => {
+      return page.$eval(
+        selector,
+        (sel, wanted) => {
+          const norm = (s) => (s || '').replace(/\s+/g, ' ').trim().toLowerCase()
+          const target = norm(wanted)
+          const options = Array.from(sel.options)
+          const match =
+            options.find((o) => o.value === wanted) ||
+            options.find((o) => norm(o.textContent) === target) ||
+            options.find((o) => norm(o.textContent).includes(target))
+          return match ? match.value : null
+        },
+        value,
+      )
+    }
 
-      if (selected) {
-        return { success: true, message: `Selected: ${value}` }
+    // Select the option (page.select dispatches input/change, triggering any navigation).
+    // A navigating change can destroy the execution context mid-call - treat that as success.
+    const doSelect = async () => {
+      const optionValue = await resolveOptionValue()
+      if (optionValue == null) {
+        return { selected: false }
       }
+      try {
+        await page.select(selector, optionValue)
+      } catch (error) {
+        if (!/context|destroyed/i.test(error.message)) {
+          throw error
+        }
+      }
+      return { selected: true }
+    }
+
+    // When the change triggers a navigation, set up the navigation wait BEFORE selecting
+    // so we don't miss it, then await it after the selection fires
+    if (waitForNavigation) {
+      const navigationPromise = page
+        .waitForNavigation({ waitUntil: 'load', timeout: 30000 })
+        .catch(() => {})
+      const { selected } = await doSelect()
+      if (!selected) {
+        return { success: false, message: `Option "${value}" not found in dropdown` }
+      }
+      await navigationPromise
+      return { success: true, message: `Selected: ${value} (navigated)` }
+    }
+
+    const { selected } = await doSelect()
+    if (!selected) {
       return { success: false, message: `Option "${value}" not found in dropdown` }
     }
+    return { success: true, message: `Selected: ${value}` }
   } catch (error) {
     console.error('Error selecting from dropdown:', error.message)
     throw error
@@ -731,7 +782,13 @@ const pollForElement = async (page, selector, timeoutSeconds, pollIntervalSecond
 
   try {
     while (Date.now() - startTime < timeoutMs) {
-      const elements = await page.$$(selector)
+      // page.$$ can throw while a navigation is in progress (context destroyed) - keep polling
+      let elements = []
+      try {
+        elements = await page.$$(selector)
+      } catch {
+        elements = []
+      }
 
       if (elements.length > 0) {
         return { found: true, count: elements.length, selector }

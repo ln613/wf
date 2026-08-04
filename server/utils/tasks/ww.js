@@ -14,6 +14,7 @@ import {
   closeBrowserWindow,
   selectFromDropdown,
   findElements,
+  waitForElement,
 } from './browser.js'
 
 /**
@@ -1893,7 +1894,10 @@ const selectLabAndOpenSummary = async (connectionId, labName, labReportId) => {
   const clientOptions = getLabClientOptions(labName)
 
   for (const client of clientOptions) {
+    // Selecting a client navigates back to the main page, so return to the lab archive
+    // via the main-page button (navigating by URL would reset the lab back to the default)
     await selectClient(connectionId, client)
+    await goToLabArchiveViaMainButton(connectionId)
     await searchForLabReport(connectionId, labReportId)
 
     if (await hasSummaryLink(connectionId)) {
@@ -1906,7 +1910,22 @@ const selectLabAndOpenSummary = async (connectionId, labName, labReportId) => {
 }
 
 /**
+ * Go to the lab archive by clicking the main-page button (preserves the selected lab,
+ * unlike navigating to the URL directly which resets it to the default lab)
+ * @param {string} connectionId - Browser connection ID
+ */
+const goToLabArchiveViaMainButton = async (connectionId) => {
+  await clickElement({
+    connectionId,
+    selector: 'a.mainbutton_bg[href="/labarchive"]',
+    waitForNavigation: true,
+  })
+  await waitForSearchBox(connectionId)
+}
+
+/**
  * Select a client from the Clients dropdown
+ * Selecting a client triggers a navigation back to the main page, so wait for it to settle
  * @param {string} connectionId - Browser connection ID
  * @param {string} client - Client name to select
  */
@@ -1915,6 +1934,19 @@ const selectClient = async (connectionId, client) => {
     connectionId,
     selector: '#Clients',
     value: client,
+    waitForNavigation: true,
+  })
+}
+
+/**
+ * Wait for the lab archive search box to be ready
+ * @param {string} connectionId - Browser connection ID
+ */
+const waitForSearchBox = async (connectionId) => {
+  await waitForElement({
+    connectionId,
+    selector: '#txtSearch1',
+    timeoutSeconds: 15,
   })
 }
 

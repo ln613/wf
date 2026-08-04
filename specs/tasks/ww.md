@@ -15,13 +15,16 @@
 - Click ('button.filter')
 - Wait 3 seconds
 - Navigate to HOST/labarchive
-- Select from dropdown ('#Clients', LAB)
+- Select the lab and open the report. Selecting a lab from '#Clients' navigates back to the main page, so after selecting, navigate to HOST/labarchive again to reach the selected lab's archive:
   - if lab name = "CARO", LAB = "CARO Analytical Services"
-  - if lab name = "ALS", try LAB = "ALS Burnaby"/"ALS Calgary"/"ALS Edmonton" for the follwoing steps one by one until the search is successful (select the lab, search for the lab report id, find the element 'a[href^="/LabArchive/SummaryView/"]', if not found, try the next lab)
-- Enter text ('#txtSearch1', lab report id)
-- Click ('a[title="Search"]')
-- Wait 3 seconds
-- Click ('a[href^="/LabArchive/SummaryView/"]')
+  - if lab name = "ALS", try LAB = "ALS Burnaby"/"ALS Calgary"/"ALS Edmonton" one by one until the search is successful
+  - for each LAB:
+    - Select from dropdown ('#Clients', LAB) (wait for the navigation to settle - this lands on the main page)
+    - Click ('a.mainbutton_bg[href="/labarchive"]') on the main page to go to the lab archive (navigating to the URL directly would reset the lab back to the default; wait for '#txtSearch1' to be ready)
+    - Enter text ('#txtSearch1', lab report id)
+    - Click ('a[title="Search"]')
+    - Wait 3 seconds
+    - find the element 'a[href^="/LabArchive/SummaryView/"]'. If found, Click it and stop. If not found, try the next LAB (ALS only)
 - Wait for the download to finish
 - Close the browser
 
