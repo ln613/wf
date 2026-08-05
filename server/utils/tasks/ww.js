@@ -1305,6 +1305,7 @@ const shouldIgnoreAnalyte = (analyteName) => {
  * - "{analyte} ({type}, as ...)" = "{analyte} ({type})" (remove ", as ..." in parens)
  * - "{analyte} ({type}, by ...)" = "{analyte} ({type})" (remove ", by ..." in parens)
  * - "{type} {analyte}" = "{analyte} ({type})" (reorder type prefix)
+ * - "{A}, {P}-{N}-" = "{P}-{N}-{A}" (locant/prefix reorder; N = number list, P = optional prefix)
  * @param {string} analyteName - Analyte name
  * @returns {string} Normalized analyte name (lowercase)
  */
@@ -1328,7 +1329,18 @@ const normalizeAnalyteName = (analyteName) => {
   if (name === 'methyl tert-butyl ether (mtbe)') {
     return 'methyl tert-butyl ether'
   }
-  
+
+  // Normalize locant/prefix form: "{A}, {P}-{N}-" = "{P}-{N}-{A}"
+  // A = analyte name, N = comma-separated number list, P = optional prefix (e.g. "trans")
+  // e.g. "Dichloropropylene, trans-1,3-" = "trans-1,3-Dichloropropylene", "Dichloroethane, 1,1-" = "1,1-Dichloroethane"
+  const locantMatch = name.match(/^(.+?),\s*([a-z]+-)?(\d+(?:,\d+)*)-$/i)
+  if (locantMatch) {
+    const analyte = locantMatch[1].trim()
+    const prefix = locantMatch[2] || ''
+    const numbers = locantMatch[3]
+    return `${prefix}${numbers}-${analyte}`
+  }
+
   // Handle "{type} {analyte}" format (type as prefix)
   const prefixMatch = name.match(/^(dissolved|total)\s+(.+)$/i)
   if (prefixMatch) {
