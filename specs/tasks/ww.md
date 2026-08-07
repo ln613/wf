@@ -165,7 +165,7 @@ HOST = dev mode ? http://localhost : https://wirelesswater.com
     - "methyl tert-butyl ether" = "methyl tert-butyl ether (MTBE)"
     - "Phosphorus, Total (as P)" under category "General Parameters" in list 1 = "Phosphorus (total, APHA 4500-P)" under category "General Parameters" in list 2
     - "{A}, {P}-{N}-" = "{P}-{N}-{A}", where A is the analyte name (Dichloropropylene), N is a comma separated number list (1,2,3-) and P is a prefix (trans)", P is optional, so "Dichloropropylene, trans-1,3-" = "trans-1,3-Dichloropropylene", "Dichloroethane, 1,1-" = "1,1-Dichloroethane"
-    - sampleInfo.clientSampleId in list 1 should match sampleInfo.samplingLocationName in list 2 after removing spaces in both strings (e.g., "MP 1 A" = "MP1A"). If sampleInfo.samplingLocationName is comma separated, this rule passes on any match
+    - sampleInfo.clientSampleId in list 1 should match sampleInfo.samplingLocationName in list 2 after removing spaces in both strings (e.g., "MP 1 A" = "MP1A"). If sampleInfo.samplingLocationName is double pipe "||" separated, this rule passes on any match
 
 ### Output
 
