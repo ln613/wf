@@ -1388,13 +1388,17 @@ const SAMPLE_INFO_CROSS_FIELD_EQUIVALENCES = [
 
 /**
  * Check if two values match after removing spaces (case-insensitive)
+ * value2 (samplingLocationName) may be comma-separated - a match on any part passes
  * @param {string} value1 - Value from list 1
- * @param {string} value2 - Value from list 2
- * @returns {boolean} True if values match after removing spaces
+ * @param {string} value2 - Value from list 2 (may be comma-separated)
+ * @returns {boolean} True if value1 matches value2 (or any of its comma-separated parts)
  */
 const matchesAfterRemovingSpaces = (value1, value2) => {
   if (value1 == null || value2 == null) return false
-  return removeSpaces(String(value1)).toLowerCase() === removeSpaces(String(value2)).toLowerCase()
+  const normalized1 = removeSpaces(String(value1)).toLowerCase()
+  return String(value2)
+    .split(',')
+    .some((part) => removeSpaces(part).toLowerCase() === normalized1)
 }
 
 /**
