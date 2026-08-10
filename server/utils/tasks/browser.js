@@ -1,4 +1,6 @@
 import puppeteer from 'puppeteer-core'
+import os from 'os'
+import path from 'path'
 
 // Store active browser connections
 const browserConnections = new Map()
@@ -107,16 +109,32 @@ export const openBrowserWindow = async ({ browserType = 'chrome', url }) => {
     // Get Chrome executable path based on OS
     const executablePath = process.env.CHROME_PATH || getDefaultChromePath()
 
-    // Launch new browser instance
+    // Persistent profile so a solved Cloudflare challenge (cf_clearance cookie) is reused
+    // across launches instead of being re-challenged every time.
+    const userDataDir = process.env.CHROME_PROFILE_DIR || path.join(os.homedir(), '.wf-chrome-profile')
+
+    // Launch new browser instance with a reduced automation fingerprint so Cloudflare's
+    // non-interactive challenge can pass without a manual click.
     const browser = await puppeteer.launch({
       executablePath,
       headless: false,
       defaultViewport: null,
-      args: ['--start-maximized'],
+      userDataDir,
+      args: [
+        '--start-maximized',
+        '--disable-blink-features=AutomationControlled',
+        '--no-first-run',
+        '--no-default-browser-check',
+      ],
+      ignoreDefaultArgs: ['--enable-automation'],
     })
 
     // Create new page and navigate to URL
     const page = await browser.newPage()
+    // hide the webdriver flag (a common bot tell) before any page script runs
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => undefined })
+    })
     await page.goto(url, { waitUntil: 'networkidle2' })
 
     // Generate a unique ID for this connection
@@ -894,7 +912,7 @@ export const extractByMapping = async ({
   url,
   listSelector,
   mapping,
-  timeoutSeconds = 30,
+  timeoutSeconds = 90,
 }) => {
   validateExtractByMappingInput(url, listSelector, mapping)
 
@@ -946,7 +964,85 @@ const validateExtractByMappingInput = (url, listSelector, mapping) => {
  * @returns {Object} Result with found status
  */
 const waitForListElements = (page, selector, timeoutSeconds) =>
-  pollForElement(page, selector, timeoutSeconds)
+  pollForListThroughChallenge(page, selector, timeoutSeconds)
+
+/**
+ * Detect a Cloudflare (or similar) bot-challenge interstitial ("Just a moment...").
+ * @param {import('puppeteer-core').Page} page
+ * @returns {Promise<boolean>}
+ */
+const isChallengePage = async (page) => {
+  try {
+    return await page.evaluate(() => {
+      const t = (document.title || '').toLowerCase()
+      if (t.includes('just a moment') || t.includes('attention required') || t.includes('verifying')) return true
+      return !!document.querySelector(
+        '#challenge-running, #challenge-form, .cf-turnstile, #cf-chl-widget, iframe[src*="challenges.cloudflare.com"]'
+      )
+    })
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Like pollForElement, but keeps waiting while a Cloudflare challenge is on screen
+ * (so the challenge can auto-clear or be solved manually) instead of bailing on the
+ * challenge page's load event. Still bails fast on a genuinely empty (non-challenge) page.
+ * @param {import('puppeteer-core').Page} page
+ * @param {string} selector
+ * @param {number} timeoutSeconds
+ * @param {number} pollIntervalSeconds
+ * @returns {Object} Result with found status and count
+ */
+const pollForListThroughChallenge = async (page, selector, timeoutSeconds, pollIntervalSeconds = 1) => {
+  const startTime = Date.now()
+  const timeoutMs = timeoutSeconds * 1000
+  const pollIntervalMs = pollIntervalSeconds * 1000
+
+  let pageLoadFired = false
+  const onLoad = () => { pageLoadFired = true }
+  page.on('load', onLoad)
+
+  try {
+    while (Date.now() - startTime < timeoutMs) {
+      let elements = []
+      try {
+        elements = await page.$$(selector)
+      } catch {
+        elements = []
+      }
+
+      if (elements.length > 0) {
+        return { found: true, count: elements.length, selector }
+      }
+
+      if (await isChallengePage(page)) {
+        // challenge is up (auto-clearing or awaiting a manual click) - keep waiting,
+        // and ignore the challenge page's load so we don't bail once it navigates away
+        pageLoadFired = false
+      } else if (pageLoadFired) {
+        return {
+          found: false,
+          count: 0,
+          selector,
+          error: 'Element not found after page finished loading',
+        }
+      }
+
+      await sleep(pollIntervalMs)
+    }
+
+    return {
+      found: false,
+      count: 0,
+      selector,
+      error: `Element not found after ${timeoutSeconds} seconds`,
+    }
+  } finally {
+    page.off('load', onLoad)
+  }
+}
 
 /**
  * Extract data from a list of elements using mapping rows

@@ -749,15 +749,30 @@ const findAllAnalyteHeaderRows = (worksheet) => {
 }
 
 /**
+ * Check if a row is a sample info header row: it has a key in col A (a single merged A:C cell)
+ * and no value in col B (values are in col D onward). This distinguishes sample info rows from
+ * metadata rows (which have a value in col B) and from the analyte header / analyte rows.
+ * @param {Object} worksheet - XLSX worksheet
+ * @param {number} row - Row number
+ * @returns {boolean} True if the row is a sample info header row
+ */
+const isSampleHeaderRow = (worksheet, row) => {
+  const colA = getCellValue(worksheet, row, 1)
+  const colB = getCellValue(worksheet, row, 2)
+  return colA !== null && colA !== '' && (colB === null || colB === '')
+}
+
+/**
  * Find the first row of a block's sample info header (the contiguous run of sample info
- * key rows immediately above the analyte header row)
+ * rows immediately above the analyte header row). Tolerates unlisted keys (e.g. "Client
+ * Sample Comment") by matching the row structure rather than a fixed key list.
  * @param {Object} worksheet - XLSX worksheet
  * @param {number} analyteHeaderRow - The block's analyte header row
  * @returns {number} Row number where the block's sample info header starts
  */
 const findSampleHeaderStart = (worksheet, analyteHeaderRow) => {
   let row = analyteHeaderRow - 1
-  while (row >= 1 && SAMPLE_INFO_KEYS.has(getCellValue(worksheet, row, 1))) {
+  while (row >= 1 && isSampleHeaderRow(worksheet, row)) {
     row--
   }
   return row + 1
@@ -785,15 +800,11 @@ const EXCEL_SAMPLE_INFO_KEY_MAP = {
   'Sampling Location Code': 'samplingLocationCode',
   'Sampling Location Name': 'samplingLocationName',
   'Lab Sample Comment': 'labSampleComment',
+  'Client Sample Comment': 'labSampleComment',
   'Sample Code': 'sampleCode',
   'Date Sampled': 'collectionDate',
   'Time Sampled (24h)': 'collectionTime',
 }
-
-/**
- * Set of recognized sample info keys (used to locate a block's sample info header rows)
- */
-const SAMPLE_INFO_KEYS = new Set(Object.keys(EXCEL_SAMPLE_INFO_KEY_MAP))
 
 /**
  * Map a key using the provided key map
