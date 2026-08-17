@@ -1,6 +1,7 @@
 import {
   resolveLabBranch,
   formatQcDifferences,
+  moveKbjFile,
   getMp4Files,
   computeKsCutTimes,
   getFilesWithFolderName,
@@ -328,6 +329,25 @@ export const localWorkflows = {
           },
         ],
         combineResults: 'array',
+      },
+    ],
+  },
+  kbjWatch: {
+    name: 'KBJ Watch',
+    category: 'local',
+    eventTrigger: {
+      event: {
+        type: 'watchFiles',
+        folder: 'C:\\T\\d',
+        changeType: 'created',
+        // Only new mp4 files whose name starts with "KBJ-"
+        filePattern: 'KBJ-*.mp4',
+      },
+    },
+    tasks: [
+      {
+        handler: moveKbjFile,
+        outputAs: 'moveResult',
       },
     ],
   },

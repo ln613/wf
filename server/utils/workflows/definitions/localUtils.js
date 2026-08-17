@@ -1,6 +1,74 @@
-import { stat, readdir, copyFile, unlink, mkdir, access } from 'fs/promises'
+import { stat, readdir, copyFile, unlink, mkdir, access, rename } from 'fs/promises'
 import { join, basename } from 'path'
 import { pinyin } from 'pinyin-pro'
+
+// ============================================================
+// KBJ Watch utilities
+// ============================================================
+
+const KBJ_LIVE_DIR = 'C:\\T\\d\\live'
+
+// Matches "KBJ-{id} kbj{id}_{username (lower case)}_{date} - {username}.mp4"
+const KBJ_FILE_REGEX = /^KBJ-(\d+)\s+kbj\1_([^_]+)_(.+?)\s+-\s+(.+)\.mp4$/i
+
+/**
+ * Move a newly added KBJ mp4 into its per-username live folder, renamed and de-duplicated.
+ * Target: C:\T\d\live\{username}\{username} - kbj-{id}.mp4 (append " - {n}" if the name is taken)
+ */
+export const moveKbjFile = async (ctx) => {
+  const sourcePath = ctx.event?.file?.path
+  const fileName = ctx.event?.file?.name
+
+  if (!sourcePath || !fileName) {
+    return { moved: false, message: 'No file in event' }
+  }
+
+  const match = fileName.match(KBJ_FILE_REGEX)
+  if (!match) {
+    return { moved: false, message: `File name does not match KBJ format: ${fileName}` }
+  }
+
+  const id = match[1]
+  const username = match[4].trim()
+  const targetFolder = join(KBJ_LIVE_DIR, username)
+  await mkdir(targetFolder, { recursive: true })
+
+  const targetPath = await getNonConflictingPath(targetFolder, `${username} - kbj-${id}`, '.mp4')
+  await moveFile(sourcePath, targetPath)
+
+  return { moved: true, sourcePath, targetPath }
+}
+
+/**
+ * Build a target path that does not overwrite an existing file: use "{baseName}{ext}" if free,
+ * otherwise "{baseName} - 2{ext}", "{baseName} - 3{ext}", ...
+ */
+const getNonConflictingPath = async (folder, baseName, ext) => {
+  const base = join(folder, `${baseName}${ext}`)
+  if (!(await fileExists(base))) {
+    return base
+  }
+  let n = 2
+  while (await fileExists(join(folder, `${baseName} - ${n}${ext}`))) {
+    n++
+  }
+  return join(folder, `${baseName} - ${n}${ext}`)
+}
+
+/**
+ * Move a file, falling back to copy+delete when crossing devices/drives
+ */
+const moveFile = async (source, dest) => {
+  try {
+    await rename(source, dest)
+  } catch (error) {
+    if (error.code === 'EXDEV') {
+      await moveFileCrossDevice(source, dest)
+    } else {
+      throw error
+    }
+  }
+}
 
 // ============================================================
 // KS Cut utilities

@@ -120,3 +120,15 @@ condition 2:
 ### Output
 
 - output the generated file name
+
+
+## KBJ Watch
+
+### Trigger Condition
+
+- folder: C:\T\d
+- type: new file added
+
+### Tasks
+
+- if the new file is an mp4 and name in the format "KBJ-{id} kbj{id}_{username (lower case)}_{date} - {username}.mp4", move it to C:\T\d\live\{username}\"{username} - kbj-{id}.mp4", if existing, don't override, append " - {n+1}" to the end of the file name
