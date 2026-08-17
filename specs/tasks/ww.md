@@ -28,7 +28,7 @@
 - Wait for the download to finish
 - Close the browser
 
-HOST = dev mode ? http://localhost : https://wirelesswater.com
+HOST = dev mode ? http://localhost : qa mode ? https://waterqualitydata.net : https://wirelesswater.com
 
 ## Parse QC Html
 

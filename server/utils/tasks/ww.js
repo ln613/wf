@@ -2018,14 +2018,14 @@ const closeBrowser = async (connectionId) => {
 }
 
 /**
- * Get the host base URL based on dev mode
- * dev mode ? http://localhost : https://wirelesswater.com
+ * Get the host base URL based on the environment (same NODE_ENV convention as the db)
+ * dev -> http://localhost, qa -> https://waterqualitydata.net, prod -> https://wirelesswater.com
  * @returns {string} Host base URL (no trailing slash)
  */
 const getHost = () => {
-  return process.env.NODE_ENV === 'development'
-    ? 'http://localhost'
-    : 'https://wirelesswater.com'
+  if (process.env.NODE_ENV === 'development') return 'http://localhost'
+  if (process.env.NODE_ENV === 'production') return 'https://wirelesswater.com'
+  return 'https://waterqualitydata.net'
 }
 
 /**
