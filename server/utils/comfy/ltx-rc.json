@@ -140,7 +140,7 @@
         0
       ],
       "num_guides.image_1": [
-        "5470",
+        "843",
         0
       ]
     },
@@ -226,6 +226,24 @@
       "title": "Load Diffusion Model"
     }
   },
+  "843": {
+    "inputs": {
+      "resize_type": "scale longer dimension",
+      "resize_type.longer_size": [
+        "846",
+        0
+      ],
+      "scale_method": "lanczos",
+      "input": [
+        "5470",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask"
+    }
+  },
   "846": {
     "inputs": {
       "value": 960
@@ -296,7 +314,7 @@
   "5327": {
     "inputs": {
       "image": [
-        "5470",
+        "843",
         0
       ]
     },
@@ -509,7 +527,7 @@
         0
       ],
       "loop_count": 0,
-      "filename_prefix": "Edit-Any",
+      "filename_prefix": "ff",
       "format": "video/h264-mp4",
       "pix_fmt": "yuv420p",
       "crf": 19,

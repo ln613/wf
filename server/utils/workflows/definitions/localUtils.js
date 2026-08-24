@@ -338,7 +338,10 @@ export const formatQcDifferences = (ctx) => {
 
 const COMFY_INPUT_DIR = '\\\\nan-ai\\aic\\Software\\comfy\\ComfyUI\\input'
 const COMFY_OUTPUT_DIR = '\\\\nan-ai\\aic\\Software\\comfy\\ComfyUI\\output'
-const OUTPUT_BASE_DIR = 'C:\\T\\fg\\v'
+const OUTPUT_BASE_DIR = 'C:\\T\\fg'
+
+// Output subfolder under C:\T\fg: "rc" for ltx-rc, "v" for the fs* types
+const getOutputSubfolder = (type) => (type === 'ltx-rc' ? 'rc' : 'v')
 
 /**
  * Resolve scope (file or folder) to a list of files (ignoring sub folders) with optional folder name
@@ -365,7 +368,7 @@ export const getFilesWithFolderName = async (ctx) => {
 export const prepareComfyFsvFile = async (ctx) => {
   const fileName = basename(ctx.file)
   const targetFileName = `${ctx.type}-${fileName}`
-  const targetFolder = getOutputDestinationDir(ctx.folderName)
+  const targetFolder = getOutputDestinationDir(ctx.type, ctx.folderName)
   const targetFilePath = join(targetFolder, targetFileName)
 
   if (await fileExists(targetFilePath)) {
@@ -396,8 +399,11 @@ export const buildComfyFsvWorkflowInputs = (ctx) => {
   const faces = calculateFaces(ctx.count)
   const workflowPath = `./server/utils/comfy/${ctx.type}.json`
   const params = buildComfyFsvParams(ctx.type, ctx.prepResult.fileName, faces, ctx.order)
-  return { workflowPath, params, outputKey: 'images:31' }
+  return { workflowPath, params, outputKey: getOutputKey(ctx.type) }
 }
+
+// Output node key: 'images:5468' for ltx-rc, 'images:31' for the fs* types
+const getOutputKey = (type) => (type === 'ltx-rc' ? 'images:5468' : 'images:31')
 
 /**
  * Post-process comfy FSV result: rename, move output file, delete copied input
@@ -451,10 +457,10 @@ const convertChineseToFolderName = (name) => {
   return pinyinResult.join('')
 }
 
-const getOutputDestinationDir = (folderName) => {
-  if (!folderName) return OUTPUT_BASE_DIR
-  const convertedFolderName = convertChineseToFolderName(folderName)
-  return join(OUTPUT_BASE_DIR, convertedFolderName)
+const getOutputDestinationDir = (type, folderName) => {
+  const base = join(OUTPUT_BASE_DIR, getOutputSubfolder(type))
+  if (!folderName) return base
+  return join(base, convertChineseToFolderName(folderName))
 }
 
 const calculateFaces = (count) => {
@@ -464,6 +470,11 @@ const calculateFaces = (count) => {
 }
 
 const buildComfyFsvParams = (type, fileName, faces, order) => {
+  if (type === 'ltx-rc') {
+    // VHS_LoadVideoFFmpeg (node 5470) resolves the name inside ComfyUI's input dir,
+    // so pass just the filename (a "ComfyUI/input/" prefix would double the path)
+    return [{ key: '5470.inputs.video', value: fileName }]
+  }
   if (type === 'fsvr') {
     return [{ key: '45.inputs.video', value: `ComfyUI/input/${fileName}` }]
   }

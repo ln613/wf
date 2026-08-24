@@ -86,8 +86,8 @@ condition 2:
 
 ### Input
 
-- type (radio button): fsv, fsvr, fsi (default fsv)
-- scope: file or folder path (file picker, default folder is C:\T\ks)
+- type (radio button): fsv, fsvr, fsi, ltx-rc (default fsv)
+- scope: file or folder path (file picker, default folder is C:\T\ks for fs*, C:\T\fg\v for ltx-rc)
 - count (radio button): 1, 2, 3 (default 1)
 - order (radio button): large-small, left-right (default large-small)
 
@@ -99,7 +99,7 @@ condition 2:
 - do the following for each file sequentially
   - get file name from the file path, including extension
   - target file name = '{type}-{file name}'
-  - target folder = C:\T\fg\v or C:\T\fg\v\{folder name} for folder scope (when the folder name is chinese, convert it to pinying)
+  - target folder = C:\T\fg\{x} or C:\T\fg\{x}\{folder name} for folder scope (when the folder name is chinese, convert it to pinying), where x is "v" for fs*, "rc" for ltx-rc
   - if the target file does not exist in the target folder, do the following:
   - copy the file to \\nan-ai\aic\Software\comfy\ComfyUI\input
   - faces = count == 2 ? '0,1' : count == 3 ? '0,1,2' : '0'
@@ -111,7 +111,11 @@ condition 2:
       - '41.inputs.input_faces_order': order
     - params (type = fsvr):
       - '45.inputs.video': 'ComfyUI/input/{file name}'
-    - output key: 'images:31'
+    - params (type = ltx-rc):
+      - '5470.inputs.video': '{file name}' (VHS_LoadVideoFFmpeg resolves it inside ComfyUI's input dir, so no "ComfyUI/input/" prefix)
+    - output key:
+      - 'images:31' (type = fs*)
+      - 'images:5468' (type = ltx-rc)
   - when the workflow is finished:
     - rename the generated file to target file name
     - move the generated file to target folder

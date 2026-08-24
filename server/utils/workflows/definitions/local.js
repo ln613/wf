@@ -259,6 +259,7 @@ export const localWorkflows = {
           { value: 'fsv', text: 'fsv' },
           { value: 'fsvr', text: 'fsvr' },
           { value: 'fsi', text: 'fsi' },
+          { value: 'ltx-rc', text: 'ltx-rc' },
         ],
       },
       {
@@ -267,6 +268,13 @@ export const localWorkflows = {
         label: 'File or Folder Path',
         required: true,
         defaultFolder: 'C:\\T\\ks',
+        // Picker default folder depends on the selected type
+        defaultFolderByType: {
+          fsv: 'C:\\T\\ks',
+          fsvr: 'C:\\T\\ks',
+          fsi: 'C:\\T\\ks',
+          'ltx-rc': 'C:\\T\\fg\\v',
+        },
       },
       {
         name: 'count',

@@ -12,6 +12,7 @@ export interface TaskInput {
   default?: string | number
   options?: RadioOption[]
   defaultFolder?: string
+  defaultFolderByType?: Record<string, string>
   rows?: number
 }
 
