@@ -215,7 +215,8 @@ const generateVideoThumbnail = async (videoPath) => {
 
   const escapedVideoPath = videoPath.replace(/"/g, '\\"')
   const escapedThumbnailPath = thumbnailPath.replace(/"/g, '\\"')
-  const ffmpegCmd = `ffmpeg -i "${escapedVideoPath}" -ss 00:00:05 -vframes 1 -vf "scale=320:-1" "${escapedThumbnailPath}" -y`
+  // Seek to 1s (before -i for a fast input seek); many clips are short so a 5s seek yields no frame
+  const ffmpegCmd = `ffmpeg -ss 00:00:01 -i "${escapedVideoPath}" -vframes 1 -vf "scale=320:-1" "${escapedThumbnailPath}" -y`
 
   try {
     await execAsync(ffmpegCmd)
@@ -391,6 +392,24 @@ const isFileAccessible = async (filePath) => {
   }
 }
 
+/**
+ * Open a file with the OS default application (e.g. the system default video player)
+ */
+const openInPlayer = async (body) => {
+  const filePath = body?.path
+  if (!filePath) throw new Error('File path is required')
+
+  await execAsync(buildOpenCommand(filePath))
+  return { success: true, path: filePath }
+}
+
+const buildOpenCommand = (filePath) => {
+  const escaped = filePath.replace(/"/g, '\\"')
+  if (process.platform === 'win32') return `start "" "${escaped}"`
+  if (process.platform === 'darwin') return `open "${escaped}"`
+  return `xdg-open "${escaped}"`
+}
+
 const ensureDirectoryExists = async (dirPath) => {
   try {
     await access(dirPath)
@@ -417,5 +436,6 @@ export const apiHandlers = {
     task: runTaskHandler,
     openFilePicker: openFilePicker,
     toggleFavorite: toggleFavorite,
+    openInPlayer: openInPlayer,
   },
 }

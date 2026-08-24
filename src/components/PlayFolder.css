@@ -156,6 +156,7 @@
 
 .video-thumbnail {
   width: 100%;
+  min-height: 140px;
   background: #1a1a1a;
   display: flex;
   align-items: center;

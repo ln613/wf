@@ -1,5 +1,6 @@
 import chokidar from 'chokidar'
 import path from 'path'
+import fs from 'fs'
 
 // Store active watchers by folder path
 const activeWatchers = new Map()
@@ -117,6 +118,9 @@ export const stopAllFileWatchers = () => {
   }
   activeWatchers.clear()
   registeredWorkflows.clear()
+  for (const filePath of [...pendingReadyChecks.keys()]) {
+    clearReadyCheck(filePath)
+  }
   console.log('[FileWatcher] All file watchers stopped')
 }
 
@@ -191,6 +195,17 @@ const ensureWatcherForFolder = (folder) => {
 }
 
 const handleFileEvent = (changeType, filePath) => {
+  // A "created" file may start as a 0-byte placeholder that a download then fills in.
+  // Don't emit the created event yet - wait until the file finishes writing (see below).
+  if (changeType === 'created' && isEmptyFile(filePath)) {
+    scheduleReadyCheck(filePath)
+    return
+  }
+
+  emitFileEvent(changeType, filePath)
+}
+
+const emitFileEvent = (changeType, filePath) => {
   const fileFolder = path.dirname(filePath)
   const fileName = path.basename(filePath)
 
@@ -218,6 +233,71 @@ const handleFileEvent = (changeType, filePath) => {
   }
 }
 
+// Files whose "created" event was deferred because they started at 0 bytes -> path to poll timer
+const pendingReadyChecks = new Map()
+
+const READY_POLL_MS = 2000
+// Number of consecutive stable polls (same non-zero size) required to consider a file finished
+const READY_STABLE_POLLS = 2
+// Give up waiting after this long (avoid leaking timers on files that never fill)
+const READY_MAX_WAIT_MS = 10 * 60 * 1000
+
+/**
+ * Poll a 0-byte created file until it finishes writing (non-zero size that stays stable),
+ * then emit the deferred "created" event. Stops if the file is removed or never fills.
+ */
+const scheduleReadyCheck = (filePath) => {
+  if (pendingReadyChecks.has(filePath)) {
+    return // already waiting on this file
+  }
+
+  console.log(`[FileWatcher] Waiting for 0-byte created file to finish writing: ${filePath}`)
+
+  const startTime = Date.now()
+  let lastSize = -1
+  let stableCount = 0
+
+  const timer = setInterval(() => {
+    let size
+    try {
+      size = fs.statSync(filePath).size
+    } catch {
+      // File no longer exists (removed or moved) - stop waiting
+      clearReadyCheck(filePath)
+      return
+    }
+
+    if (Date.now() - startTime > READY_MAX_WAIT_MS) {
+      console.log(`[FileWatcher] Gave up waiting for file to finish writing: ${filePath}`)
+      clearReadyCheck(filePath)
+      return
+    }
+
+    if (size > 0 && size === lastSize) {
+      stableCount++
+      if (stableCount >= READY_STABLE_POLLS) {
+        clearReadyCheck(filePath)
+        console.log(`[FileWatcher] File finished writing, emitting created: ${filePath}`)
+        emitFileEvent('created', filePath)
+      }
+      return
+    }
+
+    stableCount = 0
+    lastSize = size
+  }, READY_POLL_MS)
+
+  pendingReadyChecks.set(filePath, timer)
+}
+
+const clearReadyCheck = (filePath) => {
+  const timer = pendingReadyChecks.get(filePath)
+  if (timer) {
+    clearInterval(timer)
+  }
+  pendingReadyChecks.delete(filePath)
+}
+
 const matchesTrigger = (trigger, fileFolder, fileName, changeType) => {
   // Check change type
   if (trigger.changeType !== changeType) {
@@ -235,6 +315,15 @@ const matchesTrigger = (trigger, fileFolder, fileName, changeType) => {
   }
 
   return true
+}
+
+const isEmptyFile = (filePath) => {
+  try {
+    return fs.statSync(filePath).size === 0
+  } catch {
+    // If the file can't be stat'd (e.g. already gone), don't treat it as empty
+    return false
+  }
 }
 
 const matchesPattern = (fileName, pattern) => {

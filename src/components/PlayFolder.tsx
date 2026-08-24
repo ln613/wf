@@ -185,15 +185,31 @@ const getCarouselStyle = (position: number) => {
   }
 }
 
-const CenterVideo = (props: { video: FolderItem }) => (
+const CenterVideo = (props: { video: FolderItem }) => {
+  let videoRef: HTMLVideoElement | undefined
+
+  onMount(() => {
+    if (videoRef) videoRef.volume = 0.3
+    // Explicitly start playback (the opening click is a user gesture, so this is allowed
+    // even though the video is not muted and the browser blocks bare autoplay with sound)
+    videoRef?.play().catch(() => {})
+  })
+
+  // Open the file in the OS default video player instead of navigating to the external URL
+  const handleOpenInPlayer = (e: MouseEvent) => {
+    e.preventDefault()
+    playFolderStoreActions.openInPlayer(props.video.path)
+  }
+
+  return (
   <div class="carousel-center-wrapper" style={getCarouselStyle(0)}>
     <a
       href={convertPathToExternalUrl(props.video.path)}
       class="carousel-video-link"
-      target="_blank"
-      rel="noopener noreferrer"
+      onClick={(e) => e.preventDefault()}
     >
       <video
+        ref={videoRef}
         class="carousel-video center"
         src={getVideoUrl(props.video.path)}
         autoplay
@@ -205,8 +221,7 @@ const CenterVideo = (props: { video: FolderItem }) => (
       <a
         href={convertPathToExternalUrl(props.video.path)}
         class="carousel-filename-link"
-        target="_blank"
-        rel="noopener noreferrer"
+        onClick={handleOpenInPlayer}
       >
         {props.video.name}
       </a>
@@ -228,7 +243,8 @@ const CenterVideo = (props: { video: FolderItem }) => (
       </button>
     </div>
   </div>
-)
+  )
+}
 
 const SideVideo = (props: {
   video: FolderItem

@@ -30,3 +30,4 @@ A workflow can register/unregister itself on the file watching background task, 
 
 - when there are registered workflows, the file watching background task will watch file system based on the trigger conditions
 - emit event when the trigger condition is met, with the file(s) affected as event data
+- for "new file created", if the file is 0 bytes (e.g. a placeholder a download fills in later), don't emit the event yet - wait until the file finishes writing (its size becomes non-zero and stays stable), then emit the created event. If the file is removed or never fills, don't emit

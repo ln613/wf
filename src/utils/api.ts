@@ -81,3 +81,6 @@ export const toggleFavorite = (
   currentFolder: string,
 ): Promise<{ favorited: boolean; fileName: string }> =>
   apiPost('toggleFavorite', { videoPath, currentFolder })
+
+export const openInPlayer = (path: string): Promise<{ success: boolean; path: string }> =>
+  apiPost('openInPlayer', { path })

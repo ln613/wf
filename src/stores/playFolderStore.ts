@@ -5,6 +5,7 @@ import {
   getApiHost,
   checkFavorites,
   toggleFavorite,
+  openInPlayer as openInPlayerApi,
   type FolderContents,
   type FolderItem,
 } from '../utils/api'
@@ -108,6 +109,14 @@ export const playFolderStoreActions = {
 
   openVideoFullscreen: (index: number) => {
     setPlayFolderStore({ currentVideoIndex: index, isFullscreen: true })
+  },
+
+  openInPlayer: async (path: string) => {
+    try {
+      await openInPlayerApi(path)
+    } catch (err) {
+      console.error('Failed to open in system player:', err)
+    }
   },
 
   closeFullscreen: () => {

@@ -12,7 +12,10 @@ export const runWorkflow = async ({ workflowPath, params, outputKey }) => {
   const wf = createWorkflow(workflowJson, params, outputKey)
 
   console.log(`Starting workflow: ${workflowPath}`)
-  const job = await api.run(wf, { autoDestroy: true })
+  // Don't use autoDestroy - it tears down the websocket the moment the job finishes,
+  // racing ComfyUI's final messages and causing "Cannot write to closing transport".
+  // We close the connection ourselves (with a short grace period) in finally.
+  const job = await api.run(wf)
   logJobProgress(job)
 
   try {
@@ -23,12 +26,20 @@ export const runWorkflow = async ({ workflowPath, params, outputKey }) => {
     console.error('Workflow job error:', error)
     throw error
   } finally {
-    // Close the API connection after job completes
-    try {
-      api.close?.()
-    } catch (e) {
-      // Ignore close errors
-    }
+    await closeComfyApi(api)
+  }
+}
+
+/**
+ * Close the ComfyUI websocket, giving ComfyUI a moment to finish sending its final
+ * messages first so it doesn't log "Cannot write to closing transport"
+ */
+const closeComfyApi = async (api) => {
+  await new Promise((r) => setTimeout(r, 1000))
+  try {
+    api.close?.()
+  } catch (e) {
+    // Ignore close errors
   }
 }
 
