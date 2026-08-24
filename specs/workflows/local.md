@@ -113,12 +113,14 @@ condition 2:
       - '45.inputs.video': 'ComfyUI/input/{file name}'
     - params (type = ltx-rc):
       - '5470.inputs.video': '{file name}' (VHS_LoadVideoFFmpeg resolves it inside ComfyUI's input dir, so no "ComfyUI/input/" prefix)
+      - '5322.inputs.value': if face count is more than 1, then replace single person expression with plural expression, e.g., "the boy" -> "{face count} boys", "him" -> "them", "his" -> "their"... otherwise keep the existing value
     - output key:
       - 'images:31' (type = fs*)
       - 'images:5468' (type = ltx-rc)
   - when the workflow is finished:
     - rename the generated file to target file name
     - move the generated file to target folder
+    - use ffmpeg (command line) to remove the comment of the new video
     - delete the file which was copied to the input folder ealier
 
 ### Output

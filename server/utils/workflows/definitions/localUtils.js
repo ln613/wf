@@ -1,6 +1,10 @@
-import { stat, readdir, copyFile, unlink, mkdir, access, rename } from 'fs/promises'
-import { join, basename } from 'path'
+import { stat, readdir, copyFile, unlink, mkdir, access, rename, readFile } from 'fs/promises'
+import { join, basename, resolve } from 'path'
+import { exec } from 'child_process'
+import { promisify } from 'util'
 import { pinyin } from 'pinyin-pro'
+
+const execAsync = promisify(exec)
 
 // ============================================================
 // KBJ Watch utilities
@@ -395,10 +399,17 @@ export const prepareComfyFsvFile = async (ctx) => {
 /**
  * Build comfy workflow params based on type, fileName, count, and order
  */
-export const buildComfyFsvWorkflowInputs = (ctx) => {
+export const buildComfyFsvWorkflowInputs = async (ctx) => {
   const faces = calculateFaces(ctx.count)
   const workflowPath = `./server/utils/comfy/${ctx.type}.json`
-  const params = buildComfyFsvParams(ctx.type, ctx.prepResult.fileName, faces, ctx.order)
+  const params = await buildComfyFsvParams(
+    ctx.type,
+    ctx.prepResult.fileName,
+    faces,
+    ctx.order,
+    ctx.count,
+    workflowPath,
+  )
   return { workflowPath, params, outputKey: getOutputKey(ctx.type) }
 }
 
@@ -417,12 +428,39 @@ export const postProcessComfyFsv = async (ctx) => {
     targetFileName,
     targetFolder,
   )
+  if (renamedFileName) {
+    await removeVideoComment(join(targetFolder, renamedFileName))
+  }
   await deleteCopiedInputFile(copiedFilePath)
 
   return {
     success: true,
     fileName: renamedFileName || targetFileName,
     message: `Successfully processed ${ctx.prepResult.fileName}`,
+  }
+}
+
+/**
+ * Strip the (large ComfyUI prompt) comment metadata from a generated video via ffmpeg,
+ * copying streams (no re-encode). Writes to a temp file then replaces the original.
+ */
+const removeVideoComment = async (filePath) => {
+  const tempPath = `${filePath}.nocomment.mp4`
+  const escapedIn = filePath.replace(/"/g, '\\"')
+  const escapedOut = tempPath.replace(/"/g, '\\"')
+
+  try {
+    await execAsync(
+      `ffmpeg -y -hide_banner -loglevel error -i "${escapedIn}" -map_metadata 0 -metadata comment= -c copy "${escapedOut}"`,
+    )
+    await rename(tempPath, filePath)
+  } catch (err) {
+    console.error(`Failed to remove comment from ${filePath}:`, err.message)
+    try {
+      await unlink(tempPath)
+    } catch {
+      // temp file may not exist
+    }
   }
 }
 
@@ -469,11 +507,16 @@ const calculateFaces = (count) => {
   return '0'
 }
 
-const buildComfyFsvParams = (type, fileName, faces, order) => {
+const buildComfyFsvParams = async (type, fileName, faces, order, count, workflowPath) => {
   if (type === 'ltx-rc') {
     // VHS_LoadVideoFFmpeg (node 5470) resolves the name inside ComfyUI's input dir,
     // so pass just the filename (a "ComfyUI/input/" prefix would double the path)
-    return [{ key: '5470.inputs.video', value: fileName }]
+    const params = [{ key: '5470.inputs.video', value: fileName }]
+    const pluralPrompt = await buildPluralPrompt(workflowPath, count)
+    if (pluralPrompt !== null) {
+      params.push({ key: '5322.inputs.value', value: pluralPrompt })
+    }
+    return params
   }
   if (type === 'fsvr') {
     return [{ key: '45.inputs.video', value: `ComfyUI/input/${fileName}` }]
@@ -483,6 +526,80 @@ const buildComfyFsvParams = (type, fileName, faces, order) => {
     { key: '41.inputs.input_faces_index', value: faces },
     { key: '41.inputs.input_faces_order', value: order },
   ]
+}
+
+// Person nouns and their plural forms (with an article -> "{count} {plural}")
+const PERSON_NOUN_PLURALS = {
+  boy: 'boys',
+  girl: 'girls',
+  man: 'men',
+  woman: 'women',
+  lady: 'ladies',
+  guy: 'guys',
+  person: 'people',
+  child: 'children',
+  kid: 'kids',
+  male: 'males',
+  female: 'females',
+  model: 'models',
+}
+
+// Singular person pronouns -> plural
+const PRONOUN_PLURALS = {
+  he: 'they',
+  she: 'they',
+  him: 'them',
+  her: 'them',
+  his: 'their',
+  hers: 'theirs',
+  himself: 'themselves',
+  herself: 'themselves',
+}
+
+/**
+ * Preserve the capitalization of the first letter of `original` on `replacement`
+ */
+const matchCase = (original, replacement) =>
+  original[0] === original[0].toUpperCase()
+    ? replacement[0].toUpperCase() + replacement.slice(1)
+    : replacement
+
+/**
+ * Rewrite a single-person prompt into a plural one for the given count:
+ * "the girl" -> "{count} girls", "him" -> "them", "his" -> "their", etc.
+ */
+const pluralizePrompt = (text, count) => {
+  const nouns = Object.keys(PERSON_NOUN_PLURALS).join('|')
+  const nounPattern = new RegExp(`\\b(?:the|a|an)\\s+(${nouns})\\b`, 'gi')
+  let result = text.replace(
+    nounPattern,
+    (_, noun) => `${count} ${PERSON_NOUN_PLURALS[noun.toLowerCase()]}`,
+  )
+
+  const pronouns = Object.keys(PRONOUN_PLURALS).join('|')
+  const pronounPattern = new RegExp(`\\b(${pronouns})\\b`, 'gi')
+  result = result.replace(pronounPattern, (m) => matchCase(m, PRONOUN_PLURALS[m.toLowerCase()]))
+
+  return result
+}
+
+/**
+ * Build the pluralized prompt for node 5322 when the face count is more than 1;
+ * returns null (keep the existing prompt) when the count is 1 or the base prompt is unavailable
+ */
+const buildPluralPrompt = async (workflowPath, count) => {
+  const faceCount = parseInt(count, 10) || 1
+  if (faceCount <= 1) return null
+
+  try {
+    const json = JSON.parse(await readFile(resolve(workflowPath), 'utf-8'))
+    const basePrompt = json['5322']?.inputs?.value
+    if (typeof basePrompt !== 'string') return null
+    return pluralizePrompt(basePrompt, faceCount)
+  } catch (err) {
+    console.error('Failed to build plural prompt:', err.message)
+    return null
+  }
 }
 
 const moveFileCrossDevice = async (sourcePath, destPath) => {
