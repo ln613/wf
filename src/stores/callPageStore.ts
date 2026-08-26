@@ -41,6 +41,12 @@ export const callPageStoreActions = {
           newInputs[input.name] = String(input.default);
         }
       }
+      // Pre-fill file inputs with their default folder when the page loads
+      if (input.type === 'file' && input.defaultFolder) {
+        if (!callPageStore.inputs[input.name]) {
+          newInputs[input.name] = input.defaultFolder;
+        }
+      }
     });
 
     if (Object.keys(newInputs).length > 0) {
@@ -83,6 +89,19 @@ export const callPageStoreActions = {
 
   handleInputChange: (name: string, value: string) => {
     setCallPageStore('inputs', name, value);
+  },
+
+  // Fill file inputs that have a per-type default folder with the folder for the current
+  // 'type' selection (used to keep the scope in sync on page load and on type change)
+  syncTypeDependentFolders: (item: SelectedItem) => {
+    const selectedType = callPageStore.inputs['type'];
+    if (!selectedType) return;
+    item.inputs.forEach((input) => {
+      const folder = input.defaultFolderByType?.[selectedType];
+      if (input.type === 'file' && folder) {
+        setCallPageStore('inputs', input.name, folder);
+      }
+    });
   },
 
   handleCall: async (itemKey: string) => {

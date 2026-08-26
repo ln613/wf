@@ -87,9 +87,10 @@ condition 2:
 ### Input
 
 - type (radio button): fsv, fsvr, fsi, ltx-rc (default fsv)
-- scope: file or folder path (file picker, default folder is C:\T\ks for fs*, C:\T\fg\v for ltx-rc)
+- scope: file or folder path (file picker, default folder is C:\T\ks for fs*, C:\T\fg\v\!rc for ltx-rc, fill in the default value when page loads and on type change)
 - count (radio button): 1, 2, 3 (default 1)
 - order (radio button): large-small, left-right (default large-small)
+- additional prompt (text area, 5 lines)
 
 ### Tasks
 
@@ -113,7 +114,7 @@ condition 2:
       - '45.inputs.video': 'ComfyUI/input/{file name}'
     - params (type = ltx-rc):
       - '5470.inputs.video': '{file name}' (VHS_LoadVideoFFmpeg resolves it inside ComfyUI's input dir, so no "ComfyUI/input/" prefix)
-      - '5322.inputs.value': if face count is more than 1, then replace single person expression with plural expression, e.g., "the boy" -> "{face count} boys", "him" -> "them", "his" -> "their"... otherwise keep the existing value
+      - '5322.inputs.value': if face count is more than 1, then replace single person expression with plural expression, e.g., "the boy" -> "{face count} boys", "him" -> "them", "his" -> "their"... otherwise keep the existing value. if there is additional prompt, append it to the current prompt
     - output key:
       - 'images:31' (type = fs*)
       - 'images:5468' (type = ltx-rc)

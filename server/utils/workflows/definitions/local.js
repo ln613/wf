@@ -273,7 +273,7 @@ export const localWorkflows = {
           fsv: 'C:\\T\\ks',
           fsvr: 'C:\\T\\ks',
           fsi: 'C:\\T\\ks',
-          'ltx-rc': 'C:\\T\\fg\\v',
+          'ltx-rc': 'C:\\T\\fg\\v\\!rc',
         },
       },
       {
@@ -298,6 +298,13 @@ export const localWorkflows = {
           { value: 'large-small', text: 'large-small' },
           { value: 'left-right', text: 'left-right' },
         ],
+      },
+      {
+        name: 'additionalPrompt',
+        type: 'text',
+        label: 'Additional Prompt',
+        required: false,
+        rows: 5,
       },
     ],
     tasks: [

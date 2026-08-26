@@ -507,14 +507,14 @@ const calculateFaces = (count) => {
   return '0'
 }
 
-const buildComfyFsvParams = async (type, fileName, faces, order, count, workflowPath) => {
+const buildComfyFsvParams = async (type, fileName, faces, order, count, workflowPath, additionalPrompt) => {
   if (type === 'ltx-rc') {
     // VHS_LoadVideoFFmpeg (node 5470) resolves the name inside ComfyUI's input dir,
     // so pass just the filename (a "ComfyUI/input/" prefix would double the path)
     const params = [{ key: '5470.inputs.video', value: fileName }]
-    const pluralPrompt = await buildPluralPrompt(workflowPath, count)
-    if (pluralPrompt !== null) {
-      params.push({ key: '5322.inputs.value', value: pluralPrompt })
+    const promptOverride = await buildPromptOverride(workflowPath, count, additionalPrompt)
+    if (promptOverride !== null) {
+      params.push({ key: '5322.inputs.value', value: promptOverride })
     }
     return params
   }
@@ -584,20 +584,26 @@ const pluralizePrompt = (text, count) => {
 }
 
 /**
- * Build the pluralized prompt for node 5322 when the face count is more than 1;
- * returns null (keep the existing prompt) when the count is 1 or the base prompt is unavailable
+ * Build the value for node 5322 (the prompt):
+ * - if face count > 1, pluralize the base prompt
+ * - if an additional prompt is provided, append it
+ * Returns null (keep the existing prompt) when neither applies or the base prompt is unavailable
  */
-const buildPluralPrompt = async (workflowPath, count) => {
+const buildPromptOverride = async (workflowPath, count, additionalPrompt) => {
   const faceCount = parseInt(count, 10) || 1
-  if (faceCount <= 1) return null
+  const extra = (additionalPrompt || '').trim()
+  if (faceCount <= 1 && !extra) return null
 
   try {
     const json = JSON.parse(await readFile(resolve(workflowPath), 'utf-8'))
     const basePrompt = json['5322']?.inputs?.value
     if (typeof basePrompt !== 'string') return null
-    return pluralizePrompt(basePrompt, faceCount)
+
+    let prompt = faceCount > 1 ? pluralizePrompt(basePrompt, faceCount) : basePrompt
+    if (extra) prompt = `${prompt} ${extra}`
+    return prompt
   } catch (err) {
-    console.error('Failed to build plural prompt:', err.message)
+    console.error('Failed to build prompt override:', err.message)
     return null
   }
 }

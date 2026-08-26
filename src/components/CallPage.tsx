@@ -19,6 +19,15 @@ export const CallPage = () => {
     })
   })
 
+  // Keep type-dependent file defaults (e.g. the Comfy fsv scope) in sync on page load
+  // and whenever the 'type' selection changes
+  createEffect(() => {
+    const item = homeStore.selectedItem
+    if (!item) return
+    callPageStore.inputs['type'] // track type changes
+    callPageStoreActions.syncTypeDependentFolders(item)
+  })
+
   return (
     <Show when={homeStore.selectedItem}>
       {(item) => (
