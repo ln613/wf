@@ -148,6 +148,7 @@ HOST = dev mode ? http://localhost : qa mode ? https://waterqualitydata.net : ht
 
 - compare the 2 analyte list, report all different, mismatch or missing values or nodes
 - rules for comparison:
+  - all comparisons are case-insensitive
   - ignore the follwoing fields: rl, analyzed, qualifier, sampleInfo.samplingLocationCode, sampleInfo.samplingLocationName, sampleInfo.labSampleComment, sampleInfo.sampleCode
   - for the result field: "< {value}" = "<{value}"
   - for the collectionDate field: it can be in these formats, "yyyy-MM-dd", "dd-MMM-yy" and "dd-MMM-yyyy" (2-digit year, e.g. "26", means 2026)
@@ -161,6 +162,7 @@ HOST = dev mode ? http://localhost : qa mode ? https://waterqualitydata.net : ht
     - "... + ..." = "...+..."
     - "... & ..." = "... and ..."
     - "{analyte}, {type}" = "{analyte}, {type} as ..." = "{analyte}, {type} (as ...)" = "{analyte} ({type})" = "{analyte} ({type}, as ...)" = "{analyte} ({type}, by ...)" = "{type} {analyte}" = , type can be "dissolved" or "total", "as ..."/"by ..." is optional
+    - "{analyte}, {type}, {text}" = "{type} {analyte}, {text}", type can be "dissolved" or "total", {text} should match
     - "conductivity" = "conductivity (ec)"
     - "methyl tert-butyl ether" = "methyl tert-butyl ether (MTBE)"
     - "Phosphorus, Total (as P)" under category "General Parameters" in list 1 = "Phosphorus (total, APHA 4500-P)" under category "General Parameters" in list 2

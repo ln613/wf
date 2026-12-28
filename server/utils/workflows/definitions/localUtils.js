@@ -3,6 +3,7 @@ import { join, basename, resolve } from 'path'
 import { exec } from 'child_process'
 import { promisify } from 'util'
 import { pinyin } from 'pinyin-pro'
+import { setProgress } from '../../progress.js'
 
 const execAsync = promisify(exec)
 
@@ -117,6 +118,11 @@ export const resolveLabBranch = (ctx) => {
   return { isCaro: lab === 'CARO', isAls: lab === 'ALS' }
 }
 
+const NAME_MISMATCH_TITLE =
+  'Analyte code check – “Lab analyte name” (possible match “Wireless Water analyte name”)'
+const SAMPLING_LOCATION_TITLE =
+  'Sampling location code check – “Client Sample ID” vs “Sampling Location Name”'
+
 /**
  * Friendly labels for QC difference field paths
  */
@@ -131,6 +137,8 @@ const QC_FIELD_LABELS = {
   'sampleInfo.matrix': 'Matrix',
   'sampleInfo.labSampleId': 'Lab Sample ID',
 }
+
+const CLIENT_SAMPLE_ID_FIELD = 'sampleInfo.clientSampleId'
 
 /**
  * Map a QC difference field path to a friendly label (e.g., "sampleInfo.collectionDate" -> "Date")
@@ -196,7 +204,7 @@ const nameSimilarity = (a, b) => {
 }
 
 /**
- * Build "Name Mismatch" pairs from analyte-level missing differences
+ * Build analyte name mismatch pairs from analyte-level missing differences
  * A missing_in_list2 item (present in list 1) is paired with a missing_in_list1 item
  * (present in list 2) that shares the same lab sample id and category - they likely refer
  * to the same analyte under different names. Within each group, pairs are chosen greedily
@@ -250,6 +258,7 @@ const buildNameGroups = (differences) => {
 
 /**
  * Build "Different {field}" groups from field-level mismatch differences
+ * Client sample ID differences go to the sampling location group
  * @returns {Array} Array of [groupTitle, items] entries
  */
 const buildFieldGroups = (differences) => {
@@ -258,7 +267,11 @@ const buildFieldGroups = (differences) => {
 
   for (const entry of fieldDiffs) {
     for (const sub of entry.differences) {
-      const title = `Different ${qcFieldLabel(sub.field)}`
+      const label = qcFieldLabel(sub.field)
+      const title =
+        label === QC_FIELD_LABELS[CLIENT_SAMPLE_ID_FIELD]
+          ? SAMPLING_LOCATION_TITLE
+          : `Different ${label}`
       if (!groups.has(title)) groups.set(title, [])
       groups.get(title).push({
         labSampleId: entry.labSampleId,
@@ -283,10 +296,21 @@ const formatNameMismatchSection = (items) => {
   const lines = items.map(
     (it) => `  - ${it.labSampleId} / ${it.category}: "${it.list1Name}" (possible match: "${it.list2Name}")`,
   )
-  return `Name Mismatch (${items.length}):\n${lines.join('\n')}`
+  return `${NAME_MISMATCH_TITLE} (${items.length}):\n${lines.join('\n')}`
+}
+
+// The location belongs to the sample, so list it once per sample instead of once per analyte
+const formatSamplingLocationSection = (items) => {
+  const lines = items.map(
+    (it) => `  - ${it.labSampleId} / ${formatValue(it.value1)} vs ${formatValue(it.value2)}`,
+  )
+  const uniqueLines = [...new Set(lines)]
+  return `${SAMPLING_LOCATION_TITLE} (${uniqueLines.length}):\n${uniqueLines.join('\n')}`
 }
 
 const formatFieldSection = (title, items) => {
+  if (title === SAMPLING_LOCATION_TITLE) return formatSamplingLocationSection(items)
+
   const lines = items.map(
     (it) => `  - ${it.labSampleId} / ${it.category} / ${it.analyte}: ${formatValue(it.value1)} vs ${formatValue(it.value2)}`,
   )
@@ -300,7 +324,8 @@ const formatMissingSection = (title, items) => {
 
 /**
  * Format QC check differences into a grouped, human-readable summary for the result email:
- * - "Name Mismatch": paired missing analytes (likely the same analyte under different names)
+ * - "Analyte code check": paired missing analytes (likely the same analyte under different names)
+ * - "Sampling location code check": client sample ID mismatches, once per sample
  * - "Different {field}": field-level mismatches grouped by field (Result, Date, Time, ...)
  * - leftover unpaired missing analytes under "Missing in list 1 / list 2"
  * @returns {Object} { differencesSummary } to merge into the workflow context
@@ -584,7 +609,30 @@ const pluralizePrompt = (text, count) => {
 }
 
 /**
- * Build the value for node 5322 (the prompt):
+ * Read the base prompt (node 5322 value) from a workflow JSON file
+ */
+const readBasePrompt = async (workflowPath) => {
+  const json = JSON.parse(await readFile(resolve(workflowPath), 'utf-8'))
+  const base = json['5322']?.inputs?.value
+  return typeof base === 'string' ? base : ''
+}
+
+/**
+ * Compute the effective prompt: base prompt, pluralized when face count > 1, with the
+ * additional prompt appended when provided
+ */
+const getEffectivePrompt = async (workflowPath, count, additionalPrompt) => {
+  const faceCount = parseInt(count, 10) || 1
+  const extra = (additionalPrompt || '').trim()
+  const base = await readBasePrompt(workflowPath)
+
+  let prompt = faceCount > 1 ? pluralizePrompt(base, faceCount) : base
+  if (extra) prompt = `${prompt} ${extra}`
+  return prompt
+}
+
+/**
+ * Build the override value for node 5322 (the prompt):
  * - if face count > 1, pluralize the base prompt
  * - if an additional prompt is provided, append it
  * Returns null (keep the existing prompt) when neither applies or the base prompt is unavailable
@@ -595,17 +643,38 @@ const buildPromptOverride = async (workflowPath, count, additionalPrompt) => {
   if (faceCount <= 1 && !extra) return null
 
   try {
-    const json = JSON.parse(await readFile(resolve(workflowPath), 'utf-8'))
-    const basePrompt = json['5322']?.inputs?.value
-    if (typeof basePrompt !== 'string') return null
-
-    let prompt = faceCount > 1 ? pluralizePrompt(basePrompt, faceCount) : basePrompt
-    if (extra) prompt = `${prompt} ${extra}`
-    return prompt
+    return await getEffectivePrompt(workflowPath, count, additionalPrompt)
   } catch (err) {
     console.error('Failed to build prompt override:', err.message)
     return null
   }
+}
+
+/**
+ * Report progress for the current Comfy fsv file (job info + {n}/{total}) so the UI can show it
+ */
+export const reportComfyFsvProgress = async (ctx) => {
+  const total = ctx.__total || 0
+  const current = (ctx.__index || 0) + 1
+
+  let prompt = null
+  if (ctx.type === 'ltx-rc') {
+    try {
+      prompt = await getEffectivePrompt(`./server/utils/comfy/${ctx.type}.json`, ctx.count, ctx.additionalPrompt)
+    } catch {
+      prompt = null
+    }
+  }
+
+  setProgress({
+    file: basename(ctx.file),
+    faceCount: ctx.count,
+    prompt,
+    current,
+    total,
+  })
+
+  return {}
 }
 
 const moveFileCrossDevice = async (sourcePath, destPath) => {

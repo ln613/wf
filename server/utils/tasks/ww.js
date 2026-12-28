@@ -1316,6 +1316,7 @@ const shouldIgnoreAnalyte = (analyteName) => {
  * - "{analyte} ({type}, as ...)" = "{analyte} ({type})" (remove ", as ..." in parens)
  * - "{analyte} ({type}, by ...)" = "{analyte} ({type})" (remove ", by ..." in parens)
  * - "{type} {analyte}" = "{analyte} ({type})" (reorder type prefix)
+ * - "{analyte}, {type}, {text}" = "{type} {analyte}, {text}" (text is kept, so it must match)
  * - "{A}, {P}-{N}-" = "{P}-{N}-{A}" (locant/prefix reorder; N = number list, P = optional prefix)
  * @param {string} analyteName - Analyte name
  * @returns {string} Normalized analyte name (lowercase)
@@ -1375,6 +1376,13 @@ const normalizeAnalyteName = (analyteName) => {
   if (simpleCommaMatch) {
     return `${simpleCommaMatch[1].trim()} (${simpleCommaMatch[2].toLowerCase()})`
   }
+
+  // Handle "{analyte}, {type}, {text}" format, same result as "{type} {analyte}, {text}"
+  const commaTextMatch = name.match(/^(.+?),\s*(dissolved|total),\s*(.+)$/i)
+  if (commaTextMatch) {
+    const [, analyte, type, text] = commaTextMatch
+    return `${analyte.trim()}, ${text.trim()} (${type.toLowerCase()})`
+  }
   
   return name
 }
@@ -1433,7 +1441,7 @@ const createAnalyteKey = (analyte) => {
   const labSampleId = analyte.sampleInfo?.labSampleId || ''
   const category = analyte.category || ''
   const analyteName = normalizeAnalyteName(analyte.analyte || '')
-  return `${labSampleId}|${category}|${analyteName}`
+  return `${labSampleId}|${category}|${analyteName}`.toLowerCase()
 }
 
 /**
@@ -1650,7 +1658,7 @@ const compareValues = (value1, value2, fieldPath, context = {}) => {
   const normalizedValue1 = normalizeValueForComparison(v1, fieldPath)
   const normalizedValue2 = normalizeValueForComparison(v2, fieldPath)
 
-  if (String(normalizedValue1) !== String(normalizedValue2)) {
+  if (String(normalizedValue1).toLowerCase() !== String(normalizedValue2).toLowerCase()) {
     differences.push({
       type: 'mismatch',
       field: fieldPath,
@@ -1782,7 +1790,8 @@ const findCrossListEquivalentKey = (analyte, targetMap, direction = 'forward') =
     
     if (sourceNameMatch && categoryMatch) {
       // Build the key for the equivalent analyte in the target map
-      const equivalentKey = `${labSampleId}|${analyte.category}|${normalizeAnalyteName(rule[targetField])}`
+      const equivalentKey =
+        `${labSampleId}|${analyte.category}|${normalizeAnalyteName(rule[targetField])}`.toLowerCase()
       if (targetMap.has(equivalentKey)) {
         return equivalentKey
       }

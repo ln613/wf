@@ -23,6 +23,22 @@ import { ollamaGenerate, ollamaList } from './llm.js'
 import { parseQcHtml, parseAllQcHtmls, parseAlsCoa, parseQcExcel, qcCheck, generateReport } from './ww.js'
 import { pdfToImages, pdfToHtmls } from './doc.js'
 import { ffmpegCut, ffprobeDuration } from './media.js'
+import {
+  KS_CUT_TASK_NAMES,
+  ksCutFirstFrame,
+  ksCutDuplicateFrames,
+  ksCutEnding,
+} from './ksCut.js'
+
+const createKsCutTask = (key, handler) => ({
+  name: KS_CUT_TASK_NAMES[key],
+  inputs: [
+    { name: 'fileName', type: 'file', label: 'File Path', required: true },
+    { name: 'outputFolder', type: 'string', label: 'Output Folder', required: false },
+  ],
+  outputs: ['success', 'message', 'outputPath', 'removed'],
+  handler,
+})
 
 export const tasks = {
   email: {
@@ -395,6 +411,9 @@ export const tasks = {
       outputs: ['success', 'duration', 'message'],
       handler: ffprobeDuration,
     },
+    ksCutFirstFrame: createKsCutTask('firstFrame', ksCutFirstFrame),
+    ksCutDuplicateFrames: createKsCutTask('duplicateFrames', ksCutDuplicateFrames),
+    ksCutEnding: createKsCutTask('ending', ksCutEnding),
   },
 }
 

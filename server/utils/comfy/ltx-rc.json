@@ -192,7 +192,7 @@
   },
   "216": {
     "inputs": {
-      "clip_name1": "gemma_3_12B_it_fp8_scaled.safetensors",
+      "clip_name1": "gemma-3-12b-it-heretic-v2.safetensors",
       "clip_name2": "ltx-2.3_text_projection_bf16.safetensors",
       "type": "ltxv",
       "device": "default"

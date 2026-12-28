@@ -1,5 +1,5 @@
 import { createStore } from 'solid-js/store';
-import { runWorkflow, runTask } from '../utils/api'
+import { runWorkflow, runTask, getWorkflowProgress, type WorkflowProgress } from '../utils/api'
 import type { SelectedItem, TaskInput } from '../types/workflow'
 
 export interface CallPageStoreState {
@@ -9,6 +9,7 @@ export interface CallPageStoreState {
   error: string | null;
   dropdownOptions: Record<string, string[]>;
   loadingOptions: Record<string, boolean>;
+  progress: WorkflowProgress | null;
 }
 
 const getInitialState = (): CallPageStoreState => ({
@@ -18,6 +19,7 @@ const getInitialState = (): CallPageStoreState => ({
   error: null,
   dropdownOptions: {},
   loadingOptions: {},
+  progress: null,
 })
 
 export const [callPageStore, setCallPageStore] = createStore<CallPageStoreState>(getInitialState())
@@ -105,8 +107,20 @@ export const callPageStoreActions = {
   },
 
   handleCall: async (itemKey: string) => {
+    let pollId: ReturnType<typeof setInterval> | undefined;
     try {
-      setCallPageStore({ loading: true, error: null, result: null });
+      setCallPageStore({ loading: true, error: null, result: null, progress: null });
+
+      // Poll the server for live job progress while the workflow runs
+      pollId = setInterval(async () => {
+        try {
+          const { progress } = await getWorkflowProgress();
+          setCallPageStore('progress', progress);
+        } catch {
+          // ignore transient polling errors
+        }
+      }, 1000);
+
       const response = await runWorkflow(itemKey, callPageStore.inputs);
       setCallPageStore({ result: response, loading: false });
     } catch (err) {
@@ -114,6 +128,9 @@ export const callPageStoreActions = {
         error: err instanceof Error ? err.message : 'Failed to execute',
         loading: false,
       });
+    } finally {
+      if (pollId) clearInterval(pollId);
+      setCallPageStore('progress', null);
     }
   },
 

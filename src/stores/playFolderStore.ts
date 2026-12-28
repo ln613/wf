@@ -11,7 +11,10 @@ import {
 } from '../utils/api'
 
 const DEFAULT_PATH = 'C:\\T'
-const EXTERNAL_VIDEO_HOST = 'http://192.168.1.64:6911'
+// Per-drive media server ports (each serves that drive's root over HTTP)
+const SVR_PORTS: Record<string, number> = {
+  c: 6911, d: 6912, e: 6913, f: 6914, g: 6915, h: 6916, i: 6917, j: 6918, k: 6919,
+}
 const MAX_SIDE_VIDEOS = 3
 const CAROUSEL_ANIMATION_MS = 300
 
@@ -157,9 +160,20 @@ export const playFolderStoreActions = {
   },
 }
 
+// True when the app is opened on the same machine as the server (localhost)
+export const isLocalHost = () => {
+  const hostname = window.location.hostname
+  return hostname === 'localhost' || hostname === '127.0.0.1'
+}
+
+// Build the media-server URL for a video path using the CURRENT host and the drive's port,
+// e.g. "C:\T\fg\rc\x.mp4" -> "http://10.0.0.193:6911/T/fg/rc/x.mp4"
 export const convertPathToExternalUrl = (path: string) => {
+  const drive = path[0]?.toLowerCase()
+  const port = SVR_PORTS[drive] ?? SVR_PORTS.c
+  const host = `${window.location.protocol}//${window.location.hostname}`
   const pathWithoutDrive = path.replace(/^[A-Za-z]:/, '').replace(/\\/g, '/')
-  return `${EXTERNAL_VIDEO_HOST}${pathWithoutDrive}`
+  return `${host}:${port}${pathWithoutDrive}`
 }
 
 export const getVideoUrl = (path: string) =>

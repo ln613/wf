@@ -5,6 +5,7 @@ import {
   playFolderStoreActions,
   playFolderDerived,
   convertPathToExternalUrl,
+  isLocalHost,
   getVideoUrl,
   getThumbnailUrl,
 } from '../stores/playFolderStore'
@@ -195,10 +196,14 @@ const CenterVideo = (props: { video: FolderItem }) => {
     videoRef?.play().catch(() => {})
   })
 
-  // Open the file in the OS default video player instead of navigating to the external URL
-  const handleOpenInPlayer = (e: MouseEvent) => {
-    e.preventDefault()
-    playFolderStoreActions.openInPlayer(props.video.path)
+  // On localhost, open the file in the OS default player (the server IS this machine).
+  // On the network, let the <a href> navigate to the per-drive media server so the
+  // client's browser plays the video.
+  const handleFilenameClick = (e: MouseEvent) => {
+    if (isLocalHost()) {
+      e.preventDefault()
+      playFolderStoreActions.openInPlayer(props.video.path)
+    }
   }
 
   return (
@@ -221,7 +226,9 @@ const CenterVideo = (props: { video: FolderItem }) => {
       <a
         href={convertPathToExternalUrl(props.video.path)}
         class="carousel-filename-link"
-        onClick={handleOpenInPlayer}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={handleFilenameClick}
       >
         {props.video.name}
       </a>

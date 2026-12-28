@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js'
+import { Show, createSignal } from 'solid-js'
 import { openFilePicker } from '../utils/api'
 import './FilePicker.css'
 
@@ -8,6 +8,7 @@ interface FilePickerProps {
   label: string
   required?: boolean
   defaultFolder?: string
+  folderOnly?: boolean
 }
 
 export const FilePicker = (props: FilePickerProps) => {
@@ -68,14 +69,16 @@ export const FilePicker = (props: FilePickerProps) => {
         >
           {loading() === 'folder' ? '...' : '📁 Folder'}
         </button>
-        <button
-          type="button"
-          class="browse-button browse-file"
-          onClick={handleBrowseFile}
-          disabled={loading() !== null}
-        >
-          {loading() === 'file' ? '...' : '📄 File'}
-        </button>
+        <Show when={!props.folderOnly}>
+          <button
+            type="button"
+            class="browse-button browse-file"
+            onClick={handleBrowseFile}
+            disabled={loading() !== null}
+          >
+            {loading() === 'file' ? '...' : '📄 File'}
+          </button>
+        </Show>
       </div>
     </div>
   )

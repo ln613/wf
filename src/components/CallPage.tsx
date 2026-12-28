@@ -57,6 +57,29 @@ export const CallPage = () => {
             {callPageStore.loading ? 'Running...' : 'Call'}
           </button>
 
+          <Show when={callPageStore.progress}>
+            {(progress) => (
+              <div class="progress-panel">
+                <div class="progress-count">
+                  {progress().current} / {progress().total}
+                </div>
+                <div class="progress-info">
+                  <div>
+                    <strong>File:</strong> {progress().file}
+                  </div>
+                  <div>
+                    <strong>Face count:</strong> {progress().faceCount}
+                  </div>
+                  <Show when={progress().prompt}>
+                    <div>
+                      <strong>Prompt:</strong> {progress().prompt}
+                    </div>
+                  </Show>
+                </div>
+              </div>
+            )}
+          </Show>
+
           <Show when={callPageStore.error}>
             {(error) => <div class="error">{error()}</div>}
           </Show>

@@ -44,8 +44,9 @@ condition 2:
   - receiver: GMAIL_1
   - subject: QC result for {H.metadata.labReportId}
   - body: the QC check differences, grouped by difference type:
-    - "Name Mismatch": pairs of missing analytes - a missing_in_list2 item paired with a missing_in_list1 item that shares the same lab sample id and category (they likely refer to the same analyte under different names). Show one entry per pair with an additional field for the possible match from the other list
-    - "Different {field}": the field-level mismatches (original type mismatch), grouped by field, where field is a friendly name (Result, Date, Time, Client Sample ID, Unit, ...)
+    - "Analyte code check – “Lab analyte name” (possible match “Wireless Water analyte name”)": pairs of missing analytes - a missing_in_list2 item paired with a missing_in_list1 item that shares the same lab sample id and category (they likely refer to the same analyte under different names). Show one entry per pair with an additional field for the possible match from the other list
+    - "Sampling location code check – “Client Sample ID” vs “Sampling Location Name”": the client sample id mismatches, listed once per sample instead of once per analyte: {lab sample id} / "{client sample id}" vs "{sampling location name}"
+    - "Different {field}": the other field-level mismatches (original type mismatch), grouped by field, where field is a friendly name (Result, Date, Time, Unit, ...)
   - attachment: the pdf file, the generated report
 
 ## HTML Extract
@@ -118,6 +119,7 @@ condition 2:
     - output key:
       - 'images:31' (type = fs*)
       - 'images:5468' (type = ltx-rc)
+  - show job info (file being processed, face count, prompt...) and progress ({n}/{total}) on UI
   - when the workflow is finished:
     - rename the generated file to target file name
     - move the generated file to target folder

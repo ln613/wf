@@ -2,7 +2,7 @@ import dns from 'node:dns/promises'
 import dotenv from 'dotenv'
 import { fileURLToPath } from 'url'
 import { dirname, resolve } from 'path'
-import { createReadStream, statSync } from 'fs'
+import { statSync } from 'fs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -15,6 +15,7 @@ import express from 'express'
 import cors from 'cors'
 import { connectDB } from './utils/db.js'
 import { apiHandlers } from './utils/handlers.js'
+import { streamFile } from './utils/streamFile.js'
 import { registerAllEventTriggers } from './utils/workflows/triggers.js'
 import { stopAllBackgroundTasks } from './utils/background/index.js'
 
@@ -79,7 +80,6 @@ const handleVideoStream = (req, res, params) => {
       const start = parseInt(parts[0], 10)
       const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1
       const chunksize = end - start + 1
-      const file = createReadStream(videoPath, { start, end })
       const head = {
         'Content-Range': `bytes ${start}-${end}/${fileSize}`,
         'Accept-Ranges': 'bytes',
@@ -87,14 +87,14 @@ const handleVideoStream = (req, res, params) => {
         'Content-Type': 'video/mp4',
       }
       res.writeHead(206, head)
-      file.pipe(res)
+      streamFile(res, videoPath, { start, end })
     } else {
       const head = {
         'Content-Length': fileSize,
         'Content-Type': 'video/mp4',
       }
       res.writeHead(200, head)
-      createReadStream(videoPath).pipe(res)
+      streamFile(res, videoPath)
     }
   } catch (error) {
     console.error('Video stream error:', error)
@@ -123,7 +123,7 @@ const handleThumbnailStream = async (req, res, params) => {
       'Cache-Control': 'public, max-age=86400',
     }
     res.writeHead(200, head)
-    createReadStream(thumbnail).pipe(res)
+    streamFile(res, thumbnail)
   } catch (error) {
     console.error('Thumbnail stream error:', error)
     res.status(404).json({ error: 'Thumbnail not found' })

@@ -1,9 +1,14 @@
 import { get, save, remove } from './db.js'
 import { ObjectId } from 'mongodb'
+import { getProgress } from './progress.js'
+import { getEmails } from './emailArchive.js'
 import { executeWorkflow, getAllWorkflows } from './workflows/index.js'
 import { getAllTasks, getTaskByName } from './tasks/index.js'
+import { getKsCutOptions, getKsCutOutputPath, ksCut, ksCutEdit } from './tasks/ksCut.js'
+import { fileExists, recycleFiles } from './recycle.js'
+import { probeVideo } from './videoFrames.js'
 import { readdir, stat, access, mkdir, copyFile, unlink } from 'fs/promises'
-import { join, dirname, basename, extname } from 'path'
+import { join, dirname, basename, extname, isAbsolute, resolve } from 'path'
 import { homedir } from 'os'
 import { exec } from 'child_process'
 import { promisify } from 'util'
@@ -165,23 +170,56 @@ const buildFolderResponse = (currentPath, parentPath, subfolders) => {
   }
 }
 
-const buildVideoResponse = async (currentPath, parentPath, entries) => {
-  const videoFiles = entries.filter(
-    (e) => e.isFile() && VIDEO_EXTENSIONS.includes(extname(e.name).toLowerCase()),
-  )
+const buildVideoResponse = async (currentPath, parentPath, entries) => ({
+  currentPath,
+  parentPath,
+  items: toVideoItems(currentPath, entries),
+  contentType: 'videos',
+})
 
-  const items = videoFiles.map((f) => ({
-    name: f.name,
-    path: join(currentPath, f.name),
-    type: 'video',
-  }))
+const toVideoItems = (folderPath, entries) =>
+  entries
+    .filter((e) => e.isFile() && VIDEO_EXTENSIONS.includes(extname(e.name).toLowerCase()))
+    .map((f) => ({ name: f.name, path: join(folderPath, f.name), type: 'video' }))
 
-  return {
-    currentPath,
-    parentPath,
-    items,
-    contentType: 'videos',
+/**
+ * List the original videos directly inside a folder, each with the path of its new (cut) version
+ * in the output folder, or null if it has none
+ */
+const getKsCutVideos = async (params) => {
+  const { path: folderPath, outputFolder } = params || {}
+  if (!folderPath) throw new Error('Folder path is required')
+  if (!(await isFileAccessible(folderPath))) throw new Error(`Folder not accessible: ${folderPath}`)
+
+  const entries = await readdir(folderPath, { withFileTypes: true })
+  const items = toVideoItems(folderPath, entries)
+  const videos = await Promise.all(items.map((item) => addNewPath(item, outputFolder)))
+  return { videos: excludeNewVideos(videos) }
+}
+
+const addNewPath = async (item, outputFolder) => {
+  const newPath = getKsCutOutputPath(item.path, outputFolder)
+  return { ...item, newPath: (await fileExists(newPath)) ? newPath : null }
+}
+
+// When the output folder is the input folder, new versions must not be listed as originals
+const excludeNewVideos = (videos) => {
+  const newPaths = new Set(videos.map((v) => v.newPath && resolve(v.newPath).toLowerCase()))
+  return videos.filter((v) => !newPaths.has(resolve(v.path).toLowerCase()))
+}
+
+const deleteVideos = async (body) => {
+  validateDeleteVideosInput(body)
+  return recycleFiles(body.paths)
+}
+
+const validateDeleteVideosInput = (body) => {
+  if (!Array.isArray(body?.paths) || body.paths.length === 0) {
+    throw new Error('Video paths are required')
   }
+  const isVideo = (p) =>
+    typeof p === 'string' && isAbsolute(p) && VIDEO_EXTENSIONS.includes(extname(p).toLowerCase())
+  if (!body.paths.every(isVideo)) throw new Error('Only video files can be deleted')
 }
 
 const getVideoThumbnail = async (params) => {
@@ -427,6 +465,11 @@ export const apiHandlers = {
     folderContents: getFolderContents,
     videoThumbnail: getVideoThumbnail,
     checkFavorites: checkFavorites,
+    workflowProgress: async () => ({ progress: getProgress() }),
+    emails: getEmails,
+    ksCutVideos: getKsCutVideos,
+    ksCutOptions: getKsCutOptions,
+    videoFrames: async (params) => probeVideo(params?.path),
   },
   post: {
     todo: updateTodo,
@@ -437,5 +480,8 @@ export const apiHandlers = {
     openFilePicker: openFilePicker,
     toggleFavorite: toggleFavorite,
     openInPlayer: openInPlayer,
+    ksCut: ksCut,
+    ksCutEdit: ksCutEdit,
+    deleteVideos: deleteVideos,
   },
 }

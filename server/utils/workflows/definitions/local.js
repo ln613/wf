@@ -2,6 +2,7 @@ import {
   resolveLabBranch,
   formatQcDifferences,
   moveKbjFile,
+  reportComfyFsvProgress,
   getMp4Files,
   computeKsCutTimes,
   getFilesWithFolderName,
@@ -317,6 +318,9 @@ export const localWorkflows = {
           as: 'file',
         },
         tasks: [
+          {
+            handler: reportComfyFsvProgress,
+          },
           {
             handler: prepareComfyFsvFile,
             outputAs: 'prepResult',

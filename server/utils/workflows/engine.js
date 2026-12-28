@@ -289,9 +289,11 @@ const executeForEach = async (taskStep, context) => {
   const contentVar = forEach.contentAs || 'content'
   
   // Execute tasks for each item
-  for (const item of items) {
-    let loopContext = { ...context, [itemVar]: item }
-    
+  for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+    const item = items[itemIndex]
+    // Expose the loop position so tasks can report {n}/{total} progress
+    let loopContext = { ...context, [itemVar]: item, __index: itemIndex, __total: items.length }
+
     // For image type, set the imageFile variable
     if (isImageType) {
       loopContext.imageFile = item

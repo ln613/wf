@@ -1000,28 +1000,30 @@ const pollForListThroughChallenge = async (page, selector, timeoutSeconds, pollI
   const timeoutMs = timeoutSeconds * 1000
   const pollIntervalMs = pollIntervalSeconds * 1000
 
-  let pageLoadFired = false
-  const onLoad = () => { pageLoadFired = true }
-  page.on('load', onLoad)
+  // the page has usually finished loading before polling starts (goto waits for
+  // networkidle2), so check readyState instead of waiting for a 'load' event that
+  // already fired. Bail once a non-challenge page has been loaded for a short grace.
+  const emptyGraceMs = 2000
+  let loadedSince = null
 
-  try {
-    while (Date.now() - startTime < timeoutMs) {
-      let elements = []
-      try {
-        elements = await page.$$(selector)
-      } catch {
-        elements = []
-      }
+  while (Date.now() - startTime < timeoutMs) {
+    let elements = []
+    try {
+      elements = await page.$$(selector)
+    } catch {
+      elements = []
+    }
 
-      if (elements.length > 0) {
-        return { found: true, count: elements.length, selector }
-      }
+    if (elements.length > 0) {
+      return { found: true, count: elements.length, selector }
+    }
 
-      if (await isChallengePage(page)) {
-        // challenge is up (auto-clearing or awaiting a manual click) - keep waiting,
-        // and ignore the challenge page's load so we don't bail once it navigates away
-        pageLoadFired = false
-      } else if (pageLoadFired) {
+    if (await isChallengePage(page)) {
+      // challenge is up (auto-clearing or awaiting a manual click) - keep waiting
+      loadedSince = null
+    } else if (await isPageLoaded(page)) {
+      loadedSince = loadedSince || Date.now()
+      if (Date.now() - loadedSince >= emptyGraceMs) {
         return {
           found: false,
           count: 0,
@@ -1029,18 +1031,29 @@ const pollForListThroughChallenge = async (page, selector, timeoutSeconds, pollI
           error: 'Element not found after page finished loading',
         }
       }
-
-      await sleep(pollIntervalMs)
     }
 
-    return {
-      found: false,
-      count: 0,
-      selector,
-      error: `Element not found after ${timeoutSeconds} seconds`,
-    }
-  } finally {
-    page.off('load', onLoad)
+    await sleep(pollIntervalMs)
+  }
+
+  return {
+    found: false,
+    count: 0,
+    selector,
+    error: `Element not found after ${timeoutSeconds} seconds`,
+  }
+}
+
+/**
+ * Whether the current document has finished loading
+ * @param {import('puppeteer-core').Page} page
+ * @returns {Promise<boolean>}
+ */
+const isPageLoaded = async (page) => {
+  try {
+    return await page.evaluate(() => document.readyState === 'complete')
+  } catch {
+    return false
   }
 }
 

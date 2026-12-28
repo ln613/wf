@@ -1,0 +1,150 @@
+.ke {
+  width: min(900px, 96vw);
+  max-width: none;
+  max-height: 97vh;
+  box-sizing: border-box;
+  padding: 14px 18px;
+  border: none;
+  border-radius: 10px;
+  color: #1a1a1a;
+}
+
+.ke::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.ke-header,
+.ke-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ke-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ke-header select {
+  padding: 6px 8px;
+  font: inherit;
+}
+
+.ke-close {
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+
+.ke-view {
+  display: grid;
+  place-items: center;
+  height: 58vh;
+  margin: 10px 0;
+  background: #e9ecf0;
+}
+
+.ke-video {
+  width: 100%;
+  height: 58vh;
+  object-fit: contain;
+}
+
+/* The marks are inset by half the slider thumb, so they line up with it */
+.ke-timeline {
+  --thumb: 16px;
+}
+
+.ke-marks {
+  position: relative;
+  height: 12px;
+  margin: 0 calc(var(--thumb) / 2);
+  background: #e3e6ea;
+}
+
+.ke-selection,
+.ke-key {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.ke-selection {
+  min-width: 2px;
+  background: #f2a93b;
+}
+
+.ke-key {
+  width: 2px;
+  background: #1a73e8;
+}
+
+.ke-timeline input {
+  display: block;
+  width: 100%;
+  margin: 4px 0 0;
+}
+
+.ke-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 6px;
+  min-height: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ke-key-label {
+  color: #1a5fc4;
+  font-weight: 600;
+}
+
+.ke-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0;
+  font-size: 0.82rem;
+  color: #5f6670;
+}
+
+.ke-help kbd {
+  padding: 1px 5px;
+  border: 1px solid #d5d9df;
+  border-radius: 4px;
+  background: #f5f6f8;
+  color: #1a1a1a;
+}
+
+.ke-hint {
+  flex: 1;
+  font-size: 0.9rem;
+}
+
+.ke-footer button {
+  border-color: #d5d9df;
+}
+
+.ke-footer .ke-save {
+  border-color: transparent;
+  background: #1a73e8;
+  color: #fff;
+}
+
+.ke-footer button:disabled {
+  background: #eef0f3;
+  color: #9aa1ab;
+  cursor: not-allowed;
+}
+
+.ke-error {
+  margin-top: 6px;
+  color: #c0392b;
+}
