@@ -152,6 +152,7 @@ HOST = dev mode ? http://localhost : qa mode ? https://waterqualitydata.net : ht
   - ignore the follwoing fields: rl, analyzed, qualifier, sampleInfo.samplingLocationCode, sampleInfo.samplingLocationName, sampleInfo.labSampleComment, sampleInfo.sampleCode
   - for the result field: "< {value}" = "<{value}"
   - for the collectionDate field: it can be in these formats, "yyyy-MM-dd", "dd-MMM-yy" and "dd-MMM-yyyy" (2-digit year, e.g. "26", means 2026)
+  - for all fields: blank text is the same as a missing value (blank vs missing is not a difference)
   - for the collectionTime field: ignore the time zone, such as "MDT". Also treat "00:00" as no value (equal to a missing/blank time)
   - for the unit field:
     - no difference regardless of the value for analyte ph

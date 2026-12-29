@@ -1547,13 +1547,21 @@ const isEmptyTimeValue = (value) => {
 }
 
 /**
+ * Check if a value is blank text (empty or whitespace only)
+ * @param {*} value - Value to check
+ * @returns {boolean} True if the value is blank text
+ */
+const isBlankText = (value) => typeof value === 'string' && value.trim() === ''
+
+/**
  * Canonicalize values that should be treated as missing during comparison
- * (e.g., collectionTime "00:00" is equivalent to a blank/missing time)
+ * (blank text in any field, and collectionTime "00:00")
  * @param {*} value - Value to canonicalize
  * @param {string} fieldPath - Field path
  * @returns {*} null if the value should be treated as missing, otherwise the value unchanged
  */
 const canonicalizeMissingForComparison = (value, fieldPath) => {
+  if (isBlankText(value)) return null
   if (
     (fieldPath === 'sampleInfo.collectionTime' || fieldPath === 'collectionTime') &&
     isEmptyTimeValue(value)
